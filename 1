@@ -1,0 +1,70 @@
+import json
+import websocket
+import threading
+import time
+
+# ------------------------------------------
+# FILL THESE IN
+BOT_TOKEN = "YOUR_BOT_TOKEN_HERE"
+
+GUILD_ID = "YOUR_GUILD_ID"
+VOICE_CHANNEL_ID = "YOUR_VOICE_CHANNEL_ID"
+# ------------------------------------------
+
+
+def send(ws, op, data):
+    ws.send(json.dumps({"op": op, "d": data}))
+
+
+def heartbeat(ws, interval):
+    # heartbeat loop
+    while True:
+        time.sleep(interval / 1000)
+        send(ws, 1, None)
+
+
+def main():
+    ws = websocket.WebSocket()
+    ws.connect("wss://gateway.discord.gg/?v=10&encoding=json")
+
+    # Wait for hello packet
+    hello = json.loads(ws.recv())
+    hb_interval = hello["d"]["heartbeat_interval"]
+
+    # Start heartbeat thread
+    threading.Thread(target=heartbeat, args=(ws, hb_interval), daemon=True).start()
+
+    # Identify as a bot
+    send(ws, 2, {
+        "token": BOT_TOKEN,
+        "intents": 0,
+        "properties": {
+            "os": "linux",
+            "browser": "raw",
+            "device": "raw"
+        }
+    })
+
+    # Wait for READY event
+    while True:
+        event = json.loads(ws.recv())
+        if event.get("t") == "READY":
+            break
+
+    # Send the actual voice state update (this is the undeafen)
+    send(ws, 4, {
+        "guild_id": GUILD_ID,
+        "channel_id": VOICE_CHANNEL_ID,  # join + undeafen
+        "self_mute": False,
+        "self_deaf": False
+    })
+
+    print("Sent undeafen packet. Bot should now be undeafened.")
+
+    while True:
+        # Keep the connection open
+        ws.recv()
+
+
+if __name__ == "__main__":
+    main()
